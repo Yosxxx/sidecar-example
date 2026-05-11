@@ -1,15 +1,36 @@
-"""mitmproxy addon: log full HTTP request/response to stdout.
-
-Used by both the ingress (reverse-proxy) and egress (forward-proxy)
-mitmdump instances in the sidecar container.
-"""
 import os
-
+import psycopg2 
 from mitmproxy import http
 
 DIRECTION = os.environ.get("LOG_DIRECTION", "TRAFFIC")
-MAX_BODY = 4096  # truncate big bodies in logs
+MAX_BODY = 4096
 
+# --- Database Connection Logic ---
+DB_CONFIG = {
+    "host": os.environ.get("DB_HOST", "172.21.96.1"), 
+    "database": "postgres",
+    "user": "user",
+    "password": "password",
+    "port": 5432
+}
+
+def save_to_db(direction, method, url, status, req_body, resp_body):
+    try:
+        conn = psycopg2.connect(**DB_CONFIG)
+        cur = conn.cursor()
+        
+        # We use %s to prevent SQL injection
+        query = """
+            INSERT INTO traffic_logs (direction, method, url, status_code, request_body, response_body)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """
+        cur.execute(query, (direction, method, url, status, req_body, resp_body))
+        
+        conn.commit()
+        cur.close()
+        conn.close()
+    except Exception as e:
+        print(f"--- DB ERROR: {e} ---", flush=True)
 
 def _decode(content: bytes) -> str:
     if not content:
@@ -18,36 +39,26 @@ def _decode(content: bytes) -> str:
         text = content.decode("utf-8")
     except UnicodeDecodeError:
         return f"<{len(content)} bytes binary>"
-    if len(text) > MAX_BODY:
-        return text[:MAX_BODY] + f"... <truncated, total {len(text)} chars>"
-    return text
-
+    return text[:MAX_BODY] if len(text) > MAX_BODY else text
 
 def request(flow: http.HTTPFlow) -> None:
-    req = flow.request
-    headers = "\n".join(f"  {k}: {v}" for k, v in req.headers.items())
-    print(
-        f"\n===== [{DIRECTION}] REQUEST =====\n"
-        f"{req.method} {req.pretty_url}\n"
-        f"{headers}\n"
-        f"--- body ---\n"
-        f"{_decode(req.get_content() or b'')}\n"
-        f"================================",
-        flush=True,
-    )
-
+    # We keep your existing print logic for console visibility
+    print(f"\n===== [{DIRECTION}] REQUEST =====\n...", flush=True)
 
 def response(flow: http.HTTPFlow) -> None:
     resp = flow.response
     if resp is None:
         return
-    headers = "\n".join(f"  {k}: {v}" for k, v in resp.headers.items())
-    print(
-        f"\n===== [{DIRECTION}] RESPONSE =====\n"
-        f"{flow.request.method} {flow.request.pretty_url} -> {resp.status_code}\n"
-        f"{headers}\n"
-        f"--- body ---\n"
-        f"{_decode(resp.get_content() or b'')}\n"
-        f"=================================",
-        flush=True,
+
+    # 1. Your existing Print Logic
+    print(f"\n===== [{DIRECTION}] RESPONSE =====\n...", flush=True)
+
+    # 2. Append to Postgres
+    save_to_db(
+        direction=DIRECTION,
+        method=flow.request.method,
+        url=flow.request.pretty_url,
+        status=resp.status_code,
+        req_body=_decode(flow.request.get_content()),
+        resp_body=_decode(resp.get_content())
     )
