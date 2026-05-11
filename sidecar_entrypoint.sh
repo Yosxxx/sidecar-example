@@ -8,6 +8,7 @@ set -e
 LOG_DIRECTION=INBOUND  mitmdump \
   --mode reverse:http://127.0.0.1:80 \
   --listen-port 8080 \
+  --set ssl_insecure=true \
   --set termlog_verbosity=warn \
   --set flow_detail=0 \
   -s /app/sidecar_addon.py &
@@ -15,6 +16,7 @@ LOG_DIRECTION=INBOUND  mitmdump \
 LOG_DIRECTION=OUTBOUND mitmdump \
   --mode regular \
   --listen-port 8081 \
+  --set ssl_insecure=true \
   --set termlog_verbosity=warn \
   --set flow_detail=0 \
   -s /app/sidecar_addon.py &

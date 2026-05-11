@@ -2,10 +2,20 @@ FROM mitmproxy/mitmproxy:latest
 
 WORKDIR /app
 
+# 1. Inject Zscaler cert so the sidecar can talk to the internet/APIs
+COPY zscaler.crt /usr/local/share/ca-certificates/zscaler.crt
+USER root
+RUN apt-get update && \
+    apt-get install -y ca-certificates libpq-dev gcc && \
+    update-ca-certificates
+
+# 2. Install Postgres Driver
+RUN pip install psycopg2-binary
+
+# 3. Standard sidecar setup
 COPY sidecar_addon.py /app/sidecar_addon.py
 COPY sidecar_entrypoint.sh /app/sidecar_entrypoint.sh
 
-USER root
 RUN chmod +x /app/sidecar_entrypoint.sh
 
 EXPOSE 8080 8081

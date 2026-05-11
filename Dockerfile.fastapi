@@ -1,7 +1,20 @@
 FROM python:3.11-slim
 
+# 1. Move the cert into the system trust store
+COPY zscaler.crt /usr/local/share/ca-certificates/zscaler.crt
+
+# 2. Update the container's known certificates
+RUN apt-get update && \
+    apt-get install -y ca-certificates curl && \
+    update-ca-certificates
+
+# 3. Tell Python and Pip exactly where to look for the certs
+ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+
 WORKDIR /app
 
+# 4. Now pip install will trust the connection
 RUN pip install --no-cache-dir fastapi uvicorn httpx
 
 COPY main.py /app/main.py
