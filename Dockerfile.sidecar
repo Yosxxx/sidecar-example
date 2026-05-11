@@ -1,0 +1,13 @@
+FROM mitmproxy/mitmproxy:latest
+
+WORKDIR /app
+
+COPY sidecar_addon.py /app/sidecar_addon.py
+COPY sidecar_entrypoint.sh /app/sidecar_entrypoint.sh
+
+USER root
+RUN chmod +x /app/sidecar_entrypoint.sh
+
+EXPOSE 8080 8081
+
+ENTRYPOINT ["/app/sidecar_entrypoint.sh"]
