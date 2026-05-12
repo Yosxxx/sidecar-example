@@ -7,11 +7,11 @@ MAX_BODY = 4096
 
 # --- Database Connection Logic ---
 DB_CONFIG = {
-    "host": os.environ.get("DB_HOST", "172.21.96.1"), 
-    "database": "postgres",
-    "user": "user",
-    "password": "password",
-    "port": 5432
+    "host": os.environ["DB_HOST"],
+    "database": os.environ["DB_NAME"],
+    "user": os.environ["DB_USER"],
+    "password": os.environ["DB_PASS"], 
+    "port": int(os.environ.get("DB_PORT", 5432)) 
 }
 
 def save_to_db(direction, method, url, status, req_body, resp_body):
@@ -36,10 +36,10 @@ def _decode(content: bytes) -> str:
     if not content:
         return ""
     try:
-        text = content.decode("utf-8")
+        # Decodes the full content without slicing
+        return content.decode("utf-8")
     except UnicodeDecodeError:
         return f"<{len(content)} bytes binary>"
-    return text[:MAX_BODY] if len(text) > MAX_BODY else text
 
 def request(flow: http.HTTPFlow) -> None:
     # We keep your existing print logic for console visibility

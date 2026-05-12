@@ -1,0 +1,4 @@
+include:
+  - project: devops/ci-templates
+    ref: 1.3.7-BANKAI-BETA-7
+    file: '/templates/common/bankai.gitlab-ci.yml'

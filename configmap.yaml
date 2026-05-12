@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fastapi-config
+data:
+  DB_HOST: "172.21.96.1"
+  DB_PORT: "5432"
+  DB_NAME: "postgres"
+  LOG_DIRECTION_IN: "INBOUND"
+  LOG_DIRECTION_OUT: "OUTBOUND"

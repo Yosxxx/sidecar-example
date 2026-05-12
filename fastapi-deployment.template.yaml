@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fastapi-app
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: fastapi-app
+
+  template:
+    metadata:
+      labels:
+        app: fastapi-app
+
+    spec:
+      containers:
+      - name: fastapi-container
+        image: fastapi-app:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 80
+        envFrom:
+        - configMapRef:
+            name: fastapi-config
+        env:
+        - name: HTTP_PROXY
+          value: "http://127.0.0.1:8081"
+        - name: HTTPS_PROXY
+          value: "http://127.0.0.1:8081"
+
+      - name: sidecar-container
+        image: log-sidecar:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080  # Inbound proxy
+        - containerPort: 8081  # Outbound proxy
+        envFrom:
+        - configMapRef:
+            name: fastapi-config
+        env:
+        - name: DB_USER
+          value: "${DB_USER}"
+        - name: DB_PASS
+          value: "${DB_PASS}"
+        - name: LOG_DIRECTION
+          value: "TRAFFIC" # Distinguishes logs in sidecar_addon.py
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fastapi-app
+spec:
+  selector:
+    app: fastapi-app
+  ports:
+  - port: 80
+    targetPort: 8080

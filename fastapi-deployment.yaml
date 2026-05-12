@@ -4,13 +4,16 @@ metadata:
   name: fastapi-app
 spec:
   replicas: 1
+
   selector:
     matchLabels:
       app: fastapi-app
+
   template:
     metadata:
       labels:
         app: fastapi-app
+
     spec:
       containers:
       - name: fastapi-container
@@ -18,21 +21,32 @@ spec:
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 80
+        envFrom:
+        - configMapRef:
+            name: fastapi-config
         env:
-        # Route all egress HTTP(S) from the app through the sidecar's
-        # forward proxy (same pod, shared network namespace).
         - name: HTTP_PROXY
           value: "http://127.0.0.1:8081"
         - name: HTTPS_PROXY
           value: "http://127.0.0.1:8081"
-        - name: NO_PROXY
-          value: "127.0.0.1,localhost"
+
       - name: sidecar-container
         image: log-sidecar:latest
         imagePullPolicy: IfNotPresent
         ports:
-        - containerPort: 8080  # ingress reverse proxy
-        - containerPort: 8081  # egress forward proxy
+        - containerPort: 8080  # Inbound proxy
+        - containerPort: 8081  # Outbound proxy
+        envFrom:
+        - configMapRef:
+            name: fastapi-config
+        env:
+        - name: DB_USER
+          value: "user"
+        - name: DB_PASS
+          value: "password"
+        - name: LOG_DIRECTION
+          value: "TRAFFIC" # Distinguishes logs in sidecar_addon.py
+
 ---
 apiVersion: v1
 kind: Service
@@ -42,7 +56,5 @@ spec:
   selector:
     app: fastapi-app
   ports:
-  # Service targets the sidecar's reverse-proxy port, NOT the app directly.
-  # All inbound traffic is forced through the sidecar.
   - port: 80
     targetPort: 8080
